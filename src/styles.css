@@ -1,0 +1,47 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f8; --fg: #18181b; --muted: #71717a; --card: #fff; --border: #e4e4e7; --accent: #2563eb;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg); color: var(--fg);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b0b0d; --fg: #f4f4f5; --muted: #a1a1aa; --card: #17171a; --border: #2a2a2e; --accent: #3b82f6; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 760px; margin: 0 auto; padding: 48px 20px; }
+h1 { margin: 0; font-size: 28px; }
+h2 { margin: 0 0 4px; font-size: 17px; line-height: 1.35; }
+.sub { color: var(--muted); margin: 6px 0 24px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+form { display: flex; gap: 8px; }
+input {
+  flex: 1; padding: 12px 14px; font: inherit; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card); color: inherit;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+button, .btn {
+  padding: 12px 18px; font: inherit; font-weight: 600; border: 0; border-radius: 10px;
+  background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:disabled { opacity: .6; cursor: default; }
+button.link { background: none; color: var(--accent); padding: 0; font-weight: 500; margin-top: 16px; }
+
+.error { color: #dc2626; background: #dc262614; padding: 10px 14px; border-radius: 10px; margin-top: 16px; word-break: break-word; }
+
+.card { margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+.meta { display: flex; gap: 16px; align-items: flex-start; }
+.meta img { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.meta p { margin: 0; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.presets .btn { padding: 9px 14px; font-size: 14px; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 500; }
+td a { color: var(--accent); }
+
+footer { margin-top: 40px; text-align: center; }
+@media (max-width: 560px) { .meta { flex-direction: column; } .meta img { width: 100%; } }
