@@ -3,6 +3,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { handleApi } from './api.ts';
+import { ytdlpPath } from './ytdlp.ts';
 
 const PORT = Number(process.env.PORT) || 8787;
 const DIST = resolve(import.meta.dirname, '../dist');
@@ -30,4 +31,8 @@ createServer(async (req, res) => {
   }
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log(`vid-save running at http://localhost:${PORT}`));
+}).listen(PORT, () => {
+  console.log(`vid-save running at http://localhost:${PORT}`);
+  // Install or update yt-dlp now rather than on the first request.
+  ytdlpPath().catch((e) => console.error(`[yt-dlp] ${e.message}`));
+});

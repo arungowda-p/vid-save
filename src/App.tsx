@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Format, VideoInfo } from './types.ts';
 
 // yt-dlp format selectors for the one-click options.
@@ -40,6 +40,14 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [started, setStarted] = useState(false);
+  const [ytdlpVersion, setYtdlpVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/status')
+      .then((r) => r.json())
+      .then((s) => setYtdlpVersion(s.version ?? null))
+      .catch(() => {});
+  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -134,7 +142,7 @@ export default function App() {
       )}
 
       <footer className="muted small">
-        Powered by yt-dlp. Only download content you have the right to save.
+        Powered by yt-dlp{ytdlpVersion ? ` ${ytdlpVersion} (updates automatically)` : ''}. Only download content you have the right to save.
       </footer>
     </main>
   );

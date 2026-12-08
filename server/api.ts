@@ -1,14 +1,15 @@
 // Minimal, dependency-free API around yt-dlp.
 //   GET /api/info?url=...                 -> video metadata + available formats
 //   GET /api/download?url=...&format=...  -> the video file as an attachment
+//   GET /api/status                       -> installed yt-dlp version and update status
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { updateAfterFailure, ytdlpPath, ytdlpStatus } from './ytdlp.ts';
 
-const YTDLP = process.env.YTDLP_PATH || 'yt-dlp';
 const COMMON_ARGS = ['--no-playlist', '--no-warnings', '--no-progress'];
 
 export interface Format {
@@ -55,10 +56,24 @@ function parseUrl(raw: string | null): string {
   return u.toString();
 }
 
-/** Run yt-dlp (no shell, args passed verbatim) and collect stdout. */
-function run(args: string[]): Promise<string> {
+/**
+ * Run yt-dlp and collect stdout. If it fails, update yt-dlp when a newer release
+ * exists and try once more, because extraction errors usually mean a site changed.
+ */
+async function run(args: string[], beforeRetry?: () => Promise<void>): Promise<string> {
+  try {
+    return await runOnce(await ytdlpPath(), args);
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.status !== 422 || !(await updateAfterFailure())) throw e;
+    await beforeRetry?.();
+    return runOnce(await ytdlpPath(), args);
+  }
+}
+
+/** Run yt-dlp once (no shell, args passed verbatim) and collect stdout. */
+function runOnce(bin: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(YTDLP, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     proc.stdout.on('data', (d) => (out += d));
@@ -67,7 +82,7 @@ function run(args: string[]): Promise<string> {
       reject(
         new HttpError(
           500,
-          e.code === 'ENOENT' ? 'yt-dlp is not installed on the server (see README)' : e.message,
+          e.code === 'ENOENT' ? `yt-dlp not found at ${bin} (see README)` : e.message,
         ),
       ),
     );
@@ -114,14 +129,20 @@ async function download(url: string, format: string, res: ServerResponse) {
   const dir = await mkdtemp(join(tmpdir(), 'vid-save-'));
   const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => {});
   try {
-    await run([
-      ...COMMON_ARGS,
-      '-f', format,
-      '--merge-output-format', 'mp4',
-      '--restrict-filenames',
-      '-o', join(dir, '%(title).150B.%(ext)s'),
-      '--', url,
-    ]);
+    const clearDir = async () => {
+      for (const f of await readdir(dir)) await rm(join(dir, f), { recursive: true, force: true });
+    };
+    await run(
+      [
+        ...COMMON_ARGS,
+        '-f', format,
+        '--merge-output-format', 'mp4',
+        '--restrict-filenames',
+        '-o', join(dir, '%(title).150B.%(ext)s'),
+        '--', url,
+      ],
+      clearDir,
+    );
     const file = (await readdir(dir)).find((f) => !f.endsWith('.part') && !f.endsWith('.ytdl'));
     if (!file) throw new HttpError(500, 'Download produced no file');
     const path = join(dir, file);
@@ -155,6 +176,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
     if (pathname === '/api/info') {
       sendJson(res, 200, await getInfo(parseUrl(searchParams.get('url'))));
+    } else if (pathname === '/api/status') {
+      sendJson(res, 200, ytdlpStatus());
     } else if (pathname === '/api/download') {
       await download(parseUrl(searchParams.get('url')), searchParams.get('format') ?? '', res);
     } else {
